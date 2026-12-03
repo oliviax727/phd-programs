@@ -179,7 +179,7 @@ ax = [fig.add_subplot(gs[r, c]) for r in range(2) for c in range(4)]
 fig.suptitle("Single-Channel Slices for the Fiducial Simulation Cube")
 
 for i, chn in enumerate(channels):
-    im = ax[i].imshow(data[:, :, chn], cmap="inferno")
+    im = ax[i].imshow(data[:, :, chn], cmap=eor_cmap["map"], norm=eor_cmap["norm"])
     ax[i].set_xticks([])
     ax[i].set_yticks([])
     ax[i].set_title(f"Ch. #{chn+1} (z = {btzs[chn]:3.2f})")
@@ -201,10 +201,10 @@ axl = fig.add_subplot(gs[2:, :])
 
 axl.set_title(r"Lightcone of the Fiducial Model at $0^{\circ}\,\mathrm{RA}$")
 
-im = axl.imshow(data[255, :, :], cmap="inferno")
+im = axl.imshow(data[255, :, :], cmap=eor_cmap["map"], norm=eor_cmap["norm"])
 
 axl.set_xticks(*custom_image_ticks(btzs, np.arange(6, 14, 1)))
-axl.set_yticks(*custom_image_ticks(np.arange(512)*2, np.arange(0, 1025, 128), scaling=(lambda x: x - 512)))
+axl.set_yticks(*custom_image_ticks(np.arange(512) * 2, np.arange(0, 1025, 128), scaling=(lambda x: x - 512)))
 
 nrows, ncols = im.get_size()
 aspect_ratio = ncols / nrows
@@ -213,8 +213,14 @@ axl.set_ylabel(r"Physical Distance from Zenith $\sim -27^{\circ}\,\mathrm{Dec}$ 
 axl.set_xlabel("Redshift")
 
 cbar = fig.colorbar(
-    im, ax=[*ax, axl], label="Brightness Temperature (mK)", aspect=40
-)  # , boundaries=eor_cmap["bounds"], spacing=eor_cmap["dist"], ticks=eor_cmap["ticks"])
+    im,
+    ax=[*ax, axl],
+    label="Brightness Temperature (mK)",
+    aspect=40,
+    boundaries=eor_cmap["bounds"],
+    spacing=eor_cmap["dist"],
+    ticks=eor_cmap["ticks"],
+)
 
 cbar.ax.yaxis.set_ticks_position("left")
 cbar.ax.yaxis.set_label_position("left")
