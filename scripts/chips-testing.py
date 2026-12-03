@@ -22,7 +22,8 @@ from oskareor.skalow_calc import FileManager as ofmg, SKAMath as omath
 
 path = ofmg.expand_path("/scratch/mwaeor/ohrw/oskareor.data/simulations/project1/fiducial_lightcone_simulation.h5")
 
-data, z_ref, v, voxels, cosmology = simref.extract_h5_data(path)
+h5, z_ref, v, voxels, cosmology = simref.extract_h5_data(path)
+data = h5
 
 cosmology.h0 = 67.66 * u.km / u.s / u.Mpc
 
@@ -70,11 +71,22 @@ print(data.max(), data.min())
 
 # ===
 
-temps_unscaled = data.flatten()
+fig, ax = plt.subplots(layout="constrained")
 
-zero_point = temps_unscaled.max()  # Define the zero point to force logarithmic bins
-temps = zero_point - temps_unscaled
-temps = temps[temps > 0]
+ax.set_title("Full-Cube Temperature Distribution")
+ax.set_xlabel(r"$T_b$ (mK)")
+ax.set_ylabel(r"Frequency")
+
+ax.hist(data.flatten(), histtype="bar", label="Post-OSKAR")
+ax.hist(h5.flatten(), histtype="bar", label="Pre-OSKAR")
+
+ax.set_xscale("simlog")
+ax.set_yscale("log")
+
+ax.tick_params(which="minor", length=3)
+# ax.xaxis.set_major_locator(plt.LogLocator(base=10))
+
+plt.savefig("img/temps.png")
 
 # ===
 
@@ -152,7 +164,8 @@ def chunk_array(data, voxels, n_chunks=32, show_chunks=False, z_ref=5.5, cosmo=c
     return chunk_values, chunk_voxels, chunk_z_bins
 
 
-chunk_values, chunk_voxels, chunk_z_bins = chunk_array(data=data, voxels=voxels, show_chunks=True, z_ref=z_ref)
+chunk_values_pre, chunk_voxels, chunk_z_bins = chunk_array(data=h5, voxels=voxels, show_chunks=True, z_ref=z_ref)
+chunk_values_pst, _, _ = chunk_array(data=data, voxels=voxels, show_chunks=True, z_ref=z_ref)
 
 # ===
 
@@ -273,22 +286,24 @@ tol_color = [
 
 for i in range(8):
     # Both
-    chunk_sel = int(i * chunk_values.shape[0] / 8) + 2
+    chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
     czbn = chunk_z_bins[chunk_sel]
 
     # Pre
-    chunk = chunk_values[chunk_sel, :, :, :]
+    chunk_pre = chunk_values_pre[chunk_sel, :, :, :]
+    chunk_pst = chunk_values_pst[chunk_sel, :, :, :]
     cvox = chunk_voxels[chunk_sel, :, :, :]
 
-    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk, cvox))
+    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pre, cvox))
     ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
 
     plot_1dps_axis(ax1, k, ps1d, czbn, tol_color[i])
 
     # Post
-    ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
-        f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
-    )
+    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
+    # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
+    #    f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
+    # )
     # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(f"/scratch/mwaeor/ohrw/oskareor.data/2dps_npz_templates/point_ps2ds/point_ps2d_data_chunk_{chunk_sel}.npz")
     ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
 
@@ -325,9 +340,9 @@ title_ax.set_axis_off()
 
 # Pre-OSKAR
 for i in range(8):
-    chunk_sel = int(i * chunk_values.shape[0] / 8) + 2
+    chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
 
-    chunk = chunk_values[chunk_sel, :, :, :]
+    chunk = chunk_values_pre[chunk_sel, :, :, :]
     cvox = chunk_voxels[chunk_sel, :, :, :]
     czbn = chunk_z_bins[chunk_sel]
 
@@ -337,15 +352,16 @@ for i in range(8):
 
 # Post-OSKAR
 for i in range(8):
-    chunk_sel = int(i * chunk_values.shape[0] / 8) + 2
+    chunk_sel = int(i * chunk_values_pst.shape[0] / 8) + 2
     czbn = chunk_z_bins[chunk_sel]
 
-    ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
-        f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
-    )
+    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
+    # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
+    #    f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
+    # )
     # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(f"/scratch/mwaeor/ohrw/oskareor.data/2dps_npz_templates/point_ps2ds/point_ps2d_data_chunk_{chunk_sel}.npz")
 
-    img = plot_2dps_axis(ax[i + 8], k_perp, k_para, ps2d, czbn, cosmology, False)
+    img = plot_2dps_axis(ax[i + 8], k_perp, k_para, ps2d, czbn, None, False)
 
 # Add colorbar common to both sections
 cb = fig.colorbar(
