@@ -80,7 +80,7 @@ ax.set_ylabel(r"Frequency")
 ax.hist(data.flatten(), histtype="bar", label="Post-OSKAR")
 ax.hist(h5.flatten(), histtype="bar", label="Pre-OSKAR")
 
-ax.set_xscale("simlog")
+ax.set_xscale("symlog")
 ax.set_yscale("log")
 
 ax.tick_params(which="minor", length=3)
