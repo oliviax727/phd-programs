@@ -77,8 +77,8 @@ ax.set_title("Full-Cube Temperature Distribution")
 ax.set_xlabel(r"$T_b$ (mK)")
 ax.set_ylabel(r"Frequency")
 
-ax.hist(data.flatten(), histtype="bar", label="Post-OSKAR")
-ax.hist(h5.flatten(), histtype="bar", label="Pre-OSKAR")
+ax.hist(data.flatten(), histtype="step", label="Post-OSKAR")
+ax.hist(h5.flatten(), histtype="step", label="Pre-OSKAR")
 
 ax.set_xscale("symlog")
 ax.set_yscale("log")
@@ -86,7 +86,9 @@ ax.set_yscale("log")
 ax.tick_params(which="minor", length=3)
 # ax.xaxis.set_major_locator(plt.LogLocator(base=10))
 
-plt.savefig("img/temps.png")
+fig.legend()
+
+plt.savefig("img/temps_both.png")
 
 # ===
 
