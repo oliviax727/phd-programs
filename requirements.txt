@@ -17,10 +17,11 @@ pylint-venv>=3,<4
 pyuvdata>=3.2.9,<4
 numba>=0.60,<0.63
 python-casacore>=3.6,<4
-#pylint-fixme-info
-#scikit-learn
-#sphinx
-#21cmSense
+pylint-fixme-info>=1,<2
+scikit-learn>=1.4,<2
+sphinx>=7,<10
+# Version 3 requires NumPy 2; this environment uses NumPy 1.
+21cmSense>=2.2,<3
 #--extra-index-url https://artefact.skao.int/repository/pypi-internal/simple
 #ska-ost-array-config==4.3.1
 
@@ -28,6 +29,7 @@ python-casacore>=3.6,<4
 #chips_wrappers @ git+https://github.com/JLBLine/CHIPS_wrappers.git # Original Version
 chips_wrappers @ git+https://github.com/oliviax727/CHIPS_wrappers.git # my fork
 
-# Special non-compulsory libraries (dependant on the part of the process being used
+# 21cmFAST 4 requires NumPy 2 and native GSL/FFTW libraries.
 # 21cmFAST>4
+# OSKAR requires a separate native installation.
 # oskarpy @ git+https://github.com/OxfordSKA/OSKAR.git@master#subdirectory=python
