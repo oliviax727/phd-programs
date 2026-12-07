@@ -311,7 +311,7 @@ class ChipsManager:
 
         cdp = ChipsDataProducts(args)
 
-        cdp._read_in_data_and_convert("yy", "chips.out", False, ofmg.expand_path(outdir))
+        cdp._read_in_data_and_convert("yy", "chips.out", False, ofmg.expand_path(outdir), True)
 
     @staticmethod
     def run_chips_on_model(
