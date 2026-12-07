@@ -64,3 +64,8 @@ if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
 fi
 
 # cmake -DCMAKE_INSTALL_PREFIX=/scratch/mwaeor/ohrw/oskareor.data/ -DFIND_OPENCL=ON -DOpenCL_INCLUDE_DIR=/software/setonix/rocm/rocm-6.4.1/include/ -DOpenCL_LIBRARY=/usr/lib64/libOpenCL.so ../
+
+# python3.12 -m venv .venv-21cmfast
+# .venv-21cmfast/bin/python -m pip install --upgrade pip
+# .venv-21cmfast/bin/python -m pip install '21cmFAST>=4,<5'
+# .venv-21cmfast/bin/python -c 'import py21cmfast; print(py21cmfast.__version__)'
