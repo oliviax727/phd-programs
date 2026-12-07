@@ -3,9 +3,38 @@
 main() (
     set -euo pipefail
 
-    local root python="" candidate module_name
+    local root python="" candidate module_name selection requirements
     root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
     cd "$root"
+
+    if (( $# > 1 )); then
+        echo "Usage: ${BASH_SOURCE[0]} [1|2|3]" >&2
+        return 1
+    fi
+    selection="${1:-}"
+    if (( $# == 0 )) && [[ -t 0 ]]; then
+        echo "Select environment: 1) basic  2) 21cmFAST  3) oskarpy"
+        if ! read -r -p "Choice [1]: " selection; then
+            echo "Error: no selection received." >&2
+            return 1
+        fi
+    fi
+    if (( $# == 0 )) && [[ -z "$selection" ]]; then
+        selection=1
+    fi
+    case "$selection" in
+        1) requirements="$root/environments/requirements-basic.txt" ;;
+        2) requirements="$root/environments/requirements-21cmfast.txt" ;;
+        3) requirements="$root/environments/requirements-oskarpy.txt" ;;
+        *)
+            echo "Error: choose 1 (basic), 2 (21cmFAST), or 3 (oskarpy)." >&2
+            return 1
+            ;;
+    esac
+    if [[ ! -f "$requirements" ]]; then
+        echo "Error: requirements file not found: $requirements" >&2
+        return 1
+    fi
 
     select_python() {
         local executable base
@@ -39,11 +68,16 @@ main() (
         return 1
     fi
 
-    echo "Using $python ($("$python" --version))"
+    echo "Using $python ($("$python" --version)) with $requirements"
     echo "Recreating $root/.venv; do not run this while jobs are using it."
     "$python" -m venv --clear "$root/.venv"
     "$root/.venv/bin/python" -m pip install --upgrade pip
-    "$root/.venv/bin/python" -m pip install -r "$root/requirements.txt"
+    if [[ "$selection" == 3 ]]; then
+        "$root/.venv/bin/python" -m pip install -r "$root/environments/requirements-basic.txt" setuptools wheel
+        "$root/.venv/bin/python" -m pip install --no-build-isolation -r "$requirements"
+    else
+        "$root/.venv/bin/python" -m pip install -r "$requirements"
+    fi
     "$root/.venv/bin/python" -m pip check
     "$root/.venv/bin/python" -m ipykernel install --user --name=.venv
 )

@@ -1,0 +1,6 @@
+-r requirements-basic.txt
+
+# Requires a native OSKAR installation with headers and libraries.
+setuptools
+wheel
+oskarpy @ git+https://github.com/OxfordSKA/OSKAR.git@master#subdirectory=python
