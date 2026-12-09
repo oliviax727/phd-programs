@@ -1,5 +1,7 @@
 #!.venv/bin/python
 
+print("Running power spectra analysis pipeline ...")
+
 # ===
 
 from matplotlib import pyplot as plt, colors as plc
@@ -17,6 +19,10 @@ from oskareor.power_spectra_analysis import ChipsManager as chipsm, PSTools as p
 from chips_wrappers.ps_methods.chips_data import ChipsDataProducts as ChipsDataProducts
 from chips_wrappers.setup.make_args import get_args, FakeArgs
 from oskareor.skalow_calc import FileManager as ofmg, SKAMath as omath
+
+# ===
+
+print("[5%] Imported modules and paths.")
 
 # ===
 
@@ -50,6 +56,10 @@ print(strs)
 
 # ===
 
+print("[10%] Imported raw simulation HDF5 data.")
+
+# ===
+
 # Import the FITS data
 
 from astropy.io import fits
@@ -71,24 +81,7 @@ print(data.max(), data.min())
 
 # ===
 
-fig, ax = plt.subplots(layout="constrained")
-
-ax.set_title("Full-Cube Temperature Distribution")
-ax.set_xlabel(r"$T_b$ (mK)")
-ax.set_ylabel(r"Frequency")
-
-ax.hist(data.flatten(), histtype="step", label="Post-OSKAR")
-ax.hist(h5.flatten(), histtype="step", label="Pre-OSKAR")
-
-ax.set_xscale("symlog")
-ax.set_yscale("log")
-
-ax.tick_params(which="minor", length=3)
-# ax.xaxis.set_major_locator(plt.LogLocator(base=10))
-
-fig.legend()
-
-plt.savefig("img/temps_both.png")
+print("[15%] Imported renormalised FITS image Data.")
 
 # ===
 
@@ -168,6 +161,10 @@ def chunk_array(data, voxels, n_chunks=32, show_chunks=False, z_ref=5.5, cosmo=c
 
 chunk_values_pre, chunk_voxels, chunk_z_bins = chunk_array(data=h5, voxels=voxels, show_chunks=True, z_ref=z_ref)
 chunk_values_pst, _, _ = chunk_array(data=data, voxels=voxels, show_chunks=True, z_ref=z_ref)
+
+# ===
+
+print("[30%] Chunked array data.")
 
 # ===
 
@@ -271,6 +268,57 @@ def plot_1dps_axis(ax, k, ps1d, z_bin, color=(0.0, 0.0, 0.0)):
 
 # ===
 
+
+# Define a class for keeping/holding chunk data
+class ChunkData(object):
+    ps2d: np.typing.NDArray[np.float64]
+    ps1d: np.typing.NDArray[np.float64]
+    k_perp: np.typing.NDArray[np.float64]
+    k_para: np.typing.NDArray[np.float64]
+    k_norm: np.typing.NDArray[np.float64]
+    z_bin: np.typing.NDArray[np.float64]
+    index: int
+
+
+primary_data = np.empty((3, 8), dtype=ChunkData)
+
+# Get PS for specific chunks
+for i in range(8):
+    # Output
+    print(f"[{int(np.round(30 + 45 * i/8))}%] Extracting power spectra data ...")
+
+    # Select chunks
+    chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
+    czbn = chunk_z_bins[chunk_sel]
+
+    chunk_pre = chunk_values_pre[chunk_sel, :, :, :]
+    chunk_pst = chunk_values_pst[chunk_sel, :, :, :]
+    cvox = chunk_voxels[chunk_sel, :, :, :]
+
+    # Pre Ideal
+    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pre, cvox))
+    ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
+
+    primary_data[0, i] = {"ps2d": ps2d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": int}
+
+    # Post Image
+    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
+    ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
+
+    primary_data[1, i] = {"ps2d": ps2d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": int}
+
+    # Post PS2D
+    ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
+        f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
+    )
+    ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
+
+    primary_data[2, i] = {"ps2d": ps2d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": int}
+
+print("[75%] Extracted power spectra data.")
+
+# ===
+
 fig, ax = plt.subplots(nrows=1, ncols=3, layout="constrained")
 
 tol_color = [
@@ -285,30 +333,14 @@ tol_color = [
 ]
 
 for i in range(8):
-    # Select chunks
-    chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
-    czbn = chunk_z_bins[chunk_sel]
-
-    chunk_pre = chunk_values_pre[chunk_sel, :, :, :]
-    chunk_pst = chunk_values_pst[chunk_sel, :, :, :]
-    cvox = chunk_voxels[chunk_sel, :, :, :]
-
     # Pre Ideal
-    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pre, cvox))
-    ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
-    plot_1dps_axis(ax[0], k, ps1d, czbn, tol_color[i])
+    plot_1dps_axis(ax[0], primary_data[0, i].k_norm, primary_data[0, i].ps1d, primary_data[0, i].czbn, tol_color[i])
 
     # Post Image
-    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
-    ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
-    plot_1dps_axis(ax[1], k, ps1d, czbn, tol_color[i])
+    plot_1dps_axis(ax[1], primary_data[1, i].k_norm, primary_data[1, i].ps1d, primary_data[1, i].czbn, tol_color[i])
 
     # Post PS2D
-    ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
-        f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
-    )
-    ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
-    plot_1dps_axis(ax[2], k, ps1d, czbn, tol_color[i])
+    plot_1dps_axis(ax[2], primary_data[2, i].k_norm, primary_data[2, i].ps1d, czbn, primary_data[3, i].tol_color[i])
 
 
 fig.supxlabel(r"$|\mathbf{k}|$ ($\mathrm{h} \mathrm{Mpc}^{-1}$)")
@@ -336,6 +368,10 @@ plt.savefig("img/chips_1dps.png")
 
 # ===
 
+print("[80%] Plotted 1D Power Spectra.")
+
+# ===
+
 fig = plt.figure(figsize=(12, 18), layout="constrained")
 grid = fig.add_gridspec(5, 4, height_ratios=[1, 1, 0.12, 1, 1])
 ax = np.array([fig.add_subplot(grid[row, col]) for row in (1, 2, 4, 5, 7, 8) for col in range(4)])
@@ -343,37 +379,39 @@ tax = np.array([fig.add_subplot(grid[trow, :]) for trow in (0, 3, 6)])
 for t in tax:
     t.set_axis_off()
 
-# Pre-OSKAR
 for i in range(8):
-    chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
-
-    chunk = chunk_values_pre[chunk_sel, :, :, :]
-    cvox = chunk_voxels[chunk_sel, :, :, :]
-    czbn = chunk_z_bins[chunk_sel]
-
-    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk, cvox))
-
-    img = plot_2dps_axis(ax[i], k_perp, k_para, ps2d, czbn, cosmology, False)
-
-# Post-OSKAR Ideal
-for i in range(8):
-    chunk_sel = int(i * chunk_values_pst.shape[0] / 8) + 2
-    czbn = chunk_z_bins[chunk_sel]
-
-    ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
-
-    img = plot_2dps_axis(ax[i + 8], k_perp, k_para, ps2d, czbn, None, False)
-
-# Post-OSKAR CHIPS
-for i in range(8):
-    chunk_sel = int(i * chunk_values_pst.shape[0] / 8) + 2
-    czbn = chunk_z_bins[chunk_sel]
-
-    ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
-        f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
+    # Pre-OSKAR
+    img = plot_2dps_axis(
+        ax[i],
+        primary_data[0, i].k_perp,
+        primary_data[0, i].k_para,
+        primary_data[0, i].ps2d,
+        primary_data[0, i].czbn,
+        cosmology,
+        False,
     )
 
-    img = plot_2dps_axis(ax[i + 16], k_perp, k_para, ps2d, czbn, None, False)
+    # Post-OSKAR Ideal
+    img = plot_2dps_axis(
+        ax[i + 8],
+        primary_data[1, i].k_perp,
+        primary_data[1, i].k_para,
+        primary_data[1, i].ps2d,
+        primary_data[1, i].czbn,
+        None,
+        False,
+    )
+
+    # Post-OSKAR CHIPS
+    img = plot_2dps_axis(
+        ax[i + 16],
+        primary_data[2, i].k_perp,
+        primary_data[2, i].k_para,
+        primary_data[2, i].ps2d,
+        primary_data[2, i].czbn,
+        None,
+        False,
+    )
 
 # Add colorbar common to both sections
 cb = fig.colorbar(
@@ -402,3 +440,11 @@ fig.supxlabel(r"$k_{\perp}$ ($\mathrm{h\,Mpc}^{-1}$)")
 fig.supylabel(r"$k_{\parallel}$ ($\mathrm{h\,Mpc}^{-1}$)")
 
 plt.savefig("img/chips_2dps.png")
+
+# ===
+
+print("[85%] Plotted 2D Power Spectra.")
+
+# ===
+
+print("[100%] (Extra Stuff).")
