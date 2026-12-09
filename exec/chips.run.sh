@@ -71,9 +71,11 @@ for chunk_file in "${chunks[@]}"; do
     echo "Running CHIPS on $chunk_file"
     cd $INPUTDIR || exit
 
-    /software/projects/mwaeor/ctrott/setonix/chips_2025_ska/gridvisska "${chunk_file}" side 15.0 $c
-    /software/projects/mwaeor/ctrott/setonix/chips_2025_ska/prepare_ska side "$nchan" 0 'yy' side 1
-    /software/projects/mwaeor/ctrott/setonix/chips_2025_ska/lssa_fg_ska side "$nchan" "$kperp" 'yy' $umax chips.out 0 1
+    (
+        /software/projects/mwaeor/ctrott/setonix/chips_2025_ska/gridvisska "${chunk_file}" side 15.0 $c
+        /software/projects/mwaeor/ctrott/setonix/chips_2025_ska/prepare_ska side "$nchan" 0 'yy' side 1
+        /software/projects/mwaeor/ctrott/setonix/chips_2025_ska/lssa_fg_ska side "$nchan" "$kperp" 'yy' $umax chips.out 0 1
+    ) 2>&1 | grep -v "OpenBLAS Warning : Detect OpenMP Loop"
 
     # Extract chunk file data
     echo "CHIPS Finished processing ${chunk_file}, extracting chunk data ..."
