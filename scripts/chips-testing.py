@@ -323,22 +323,23 @@ ax2.set_yscale("log")
 ax1.tick_params(which="minor", length=3)
 ax2.tick_params(which="minor", length=3)
 
-fig.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-
 fig.set_size_inches((12, 5))
 
 ax1.set_title(r"Pre-OSKAR 1D Dimensionless Power Spectrum")
 ax2.set_title(r"Post-OSKAR 1D Dimensionless Power Spectrum")
 
+fig.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+
 plt.savefig("img/chips_1dps.png")
 
 # ===
 
-fig = plt.figure(figsize=(12, 12), layout="constrained")
+fig = plt.figure(figsize=(12, 18), layout="constrained")
 grid = fig.add_gridspec(5, 4, height_ratios=[1, 1, 0.12, 1, 1])
-ax = np.array([fig.add_subplot(grid[row, col]) for row in (0, 1, 3, 4) for col in range(4)])
-title_ax = fig.add_subplot(grid[2, :])
-title_ax.set_axis_off()
+ax = np.array([fig.add_subplot(grid[row, col]) for row in (1, 2, 4, 5, 7, 8) for col in range(4)])
+tax = np.array([fig.add_subplot(grid[trow, :]) for trow in (0, 3, 6)])
+for t in tax:
+    t.set_axis_off()
 
 # Pre-OSKAR
 for i in range(8):
@@ -352,33 +353,49 @@ for i in range(8):
 
     img = plot_2dps_axis(ax[i], k_perp, k_para, ps2d, czbn, cosmology, False)
 
-# Post-OSKAR
+# Post-OSKAR Ideal
 for i in range(8):
     chunk_sel = int(i * chunk_values_pst.shape[0] / 8) + 2
     czbn = chunk_z_bins[chunk_sel]
 
     ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
-    # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
-    #    f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
-    # )
-    # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(f"/scratch/mwaeor/ohrw/oskareor.data/2dps_npz_templates/point_ps2ds/point_ps2d_data_chunk_{chunk_sel}.npz")
 
     img = plot_2dps_axis(ax[i + 8], k_perp, k_para, ps2d, czbn, None, False)
+
+# Post-OSKAR CHIPS
+for i in range(8):
+    chunk_sel = int(i * chunk_values_pst.shape[0] / 8) + 2
+    czbn = chunk_z_bins[chunk_sel]
+
+    ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
+        f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
+    )
+
+    img = plot_2dps_axis(ax[i + 16], k_perp, k_para, ps2d, czbn, None, False)
 
 # Add colorbar common to both sections
 cb = fig.colorbar(
     img, ax=ax.tolist(), label=r"$P_{21}(k)$ ($\mathrm{mK}^2 \mathrm{h}^3 \mathrm{Mpc}^{-3}$)", extend="both"
 )
 
-title = fig.suptitle(r"Pre-OSKAR Two-Dimensional Power Spectra")
-title_ax.text(
-    0.5,
-    0.5,
-    r"Post-OSKAR Two-Dimensional Power Spectra",
-    ha="center",
-    va="center",
-    fontproperties=title.get_fontproperties(),
+title = fig.suptitle(r"Two-Dimensional Power Spectra")
+
+subtitles = (
+    r"Pre-OSKAR Ideal",
+    r"Pos-OSKAR Image-Derived",
+    r"Pos-OSKAR CHIPS-Derived",
 )
+
+for t, s in zip(tax, subtitles):
+    t.text(
+        0.5,
+        0.5,
+        s,
+        ha="center",
+        va="center",
+        fontproperties=title.get_fontproperties(),
+    )
+
 fig.supxlabel(r"$k_{\perp}$ ($\mathrm{h\,Mpc}^{-1}$)")
 fig.supylabel(r"$k_{\parallel}$ ($\mathrm{h\,Mpc}^{-1}$)")
 
