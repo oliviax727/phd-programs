@@ -271,9 +271,7 @@ def plot_1dps_axis(ax, k, ps1d, z_bin, color=(0.0, 0.0, 0.0)):
 
 # ===
 
-fig, ax = plt.subplots(nrows=1, ncols=2, layout="constrained")
-
-[ax1, ax2] = ax
+fig, ax = plt.subplots(nrows=1, ncols=3, layout="constrained")
 
 tol_color = [
     "#332288",
@@ -287,48 +285,52 @@ tol_color = [
 ]
 
 for i in range(8):
-    # Both
+    # Select chunks
     chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
     czbn = chunk_z_bins[chunk_sel]
 
-    # Pre
     chunk_pre = chunk_values_pre[chunk_sel, :, :, :]
     chunk_pst = chunk_values_pst[chunk_sel, :, :, :]
     cvox = chunk_voxels[chunk_sel, :, :, :]
 
+    # Pre Ideal
     ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pre, cvox))
     ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
+    plot_1dps_axis(ax[0], k, ps1d, czbn, tol_color[i])
 
-    plot_1dps_axis(ax1, k, ps1d, czbn, tol_color[i])
-
-    # Post
+    # Post Image
     ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
-    # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
-    #    f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
-    # )
-    # ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(f"/scratch/mwaeor/ohrw/oskareor.data/2dps_npz_templates/point_ps2ds/point_ps2d_data_chunk_{chunk_sel}.npz")
     ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
+    plot_1dps_axis(ax[1], k, ps1d, czbn, tol_color[i])
 
-    plot_1dps_axis(ax2, k, ps1d, czbn, tol_color[i])
+    # Post PS2D
+    ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
+        f"/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/ps2ds/fiducial_ps2d_data_chunk_{chunk_sel}.npz"
+    )
+    ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
+    plot_1dps_axis(ax[2], k, ps1d, czbn, tol_color[i])
 
 
 fig.supxlabel(r"$|\mathbf{k}|$ ($\mathrm{h} \mathrm{Mpc}^{-1}$)")
 fig.supylabel(r"$\Delta_{21}^2 (k)$ ($\mathrm{mK}^2$)")
+fig.suptitle(r"1D Dimensionless Power Spectrum")
 
-ax1.set_xscale("log")
-ax2.set_xscale("log")
-ax1.set_yscale("log")
-ax2.set_yscale("log")
+subtitles = (
+    r"Pre-OSKAR Ideal",
+    r"Pos-OSKAR Image-Derived",
+    r"Pos-OSKAR CHIPS-Derived",
+)
 
-ax1.tick_params(which="minor", length=3)
-ax2.tick_params(which="minor", length=3)
+for x, s in zip(ax, subtitles):
+    x.set_xscale("log")
+    x.set_yscale("log")
+    x.tick_params(which="minor", length=3)
+    x.set_title(s)
 
-fig.set_size_inches((12, 5))
+fig.set_size_inches((18, 6))
 
-ax1.set_title(r"Pre-OSKAR 1D Dimensionless Power Spectrum")
-ax2.set_title(r"Post-OSKAR 1D Dimensionless Power Spectrum")
-
-fig.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+handles, labels = ax[0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="outside lower center", ncols=4)
 
 plt.savefig("img/chips_1dps.png")
 
