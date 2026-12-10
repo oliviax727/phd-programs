@@ -254,6 +254,10 @@ class SKAMath:
         # Calculate linewidth in Hz
         return (tb**0.5) * SKAMath.SIGMA_F_FLOAT
 
+    # FIXME: Add Renormalisation Function
+
+    # FIXME: Add Spline Interpolation
+
 
 class EoRCosmology:
     """Defines a specific cosmological model for other classes to refer to. Assumes a flat universe.

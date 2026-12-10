@@ -519,6 +519,8 @@ class SimulationReformatter:
         # Configure d variable
         d = np.shape(values)
 
+        # FIXME: Call SKAMath Spline Regridder
+
         for x in range(d[0]):
             for y in range(d[1]):
 

@@ -25,7 +25,7 @@ class Chunker:
 
     @staticmethod
     def chunk_array(data, voxels, cosmo=None, n_chunks=32, show_chunks=False, z_ref=5.5):
-        """Split a large 3-dimensional datacube into a series of overlapping, evenly distributed, and fixed-size chunks for analysis in a power spectra.
+        """Split a large 3-dimensional datacube into a series of overlapping, evenly distributed (in frequency), and fixed-size chunks for analysis in a power spectra.
 
         :param data: The 3-dimensional array to divide into chunks.
         :param voxels: The 4-dimensional voxel array to divide into chunks.
@@ -40,12 +40,20 @@ class Chunker:
         print("Dividing array into chunks ...")
 
         b = 2 * int(data.shape[2] / n_chunks)  # Chunk size
-        dz_inc = np.mean(voxels[:, :, :, 2]) * u.Mpc  # Average voxel depth
 
-        if cosmo is not None:
-            dz_ref = cosmo.z_to_dz(z_ref) + dz_inc
-            chunk_z_bins = []
+        if cosmo is None:
+            cosmo = Cosmo()
 
+        dz_len = np.mean(np.sum(voxels[:, :, :, 2], axis=2)) * u.Mpc
+        dz_inc = np.mean(voxels[:, :, :, 2]) * u.Mpc
+
+        dz_ref = cosmo.z_to_dz(z_ref)
+        z_srt = cosmo.dz_to_z(dz_ref + dz_inc / 2)
+        z_end = cosmo.dz_to_z(dz_ref + dz_len + dz_inc / 2)
+
+        z_bins = Cosmo.f_to_z(np.linspace(Cosmo.z_to_f(z_srt), Cosmo.z_to_f(z_end), data.shape[2]))
+
+        chunk_z_bins = []
         chunk_values = []
         chunk_voxels = []
 
@@ -60,16 +68,14 @@ class Chunker:
             i = int(c - b / 2)
             f = int(c + b / 2)
 
-            if cosmo is not None:
-                z = np.array(
-                    [
-                        cosmo.dz_to_z(dz_ref + i * dz_inc),
-                        cosmo.dz_to_z(dz_ref + c * dz_inc),
-                        cosmo.dz_to_z(dz_ref + f * dz_inc),
-                    ]
-                )
-            else:
-                z = np.array([-1.0, -1.0, -1.0])
+            z_sel = z_bins
+            z = np.array(
+                [
+                    z_sel.min(),
+                    z_sel.median(),
+                    z_sel.max(),
+                ]
+            )
 
             if show_chunks:
                 print(
@@ -90,18 +96,14 @@ class Chunker:
 
         chunk_values = np.array(chunk_values)
         chunk_voxels = np.array(chunk_voxels)
-        if cosmo is not None:
-            chunk_z_bins = np.array(chunk_z_bins)
+        chunk_z_bins = np.array(chunk_z_bins)
 
         if show_chunks:
             print("+" + "—" * 86 + "+")
 
             print(f"Final post-chunk shape: {chunk_values.shape}")
 
-        if cosmo is not None:
-            return chunk_values, chunk_voxels, chunk_z_bins
-        else:
-            return chunk_values, chunk_voxels
+        return chunk_values, chunk_voxels, chunk_z_bins
 
     @staticmethod
     def generate_chunks(n_channels, voxel_depth=2, cosmo=None, n_chunks=32, show_chunks=False, z_ref=5.5):
@@ -117,16 +119,23 @@ class Chunker:
         :return (chunks, voxels, z_bins): Two 4-dimensional arrays containing each 3-dimensional chunk, one containing temperature values in Kelvin and the other voxel dimensions in cMpc. The third argument describes the start, middle, and end z-values for each chunk.
         """
 
-        print("Dividing array into chunks ...")
-
         b = 2 * int(n_channels / n_chunks)  # Chunk size
-        dz_inc = np.mean(voxel_depth) * u.Mpc  # Average voxel depth
 
-        if cosmo is not None:
-            dz_ref = cosmo.z_to_dz(z_ref) + dz_inc
-            chunk_z_bins = []
+        if cosmo is None:
+            cosmo = Cosmo()
 
-        chunk_bounds = []
+        dz_inc = voxel_depth * u.Mpc
+        dz_len = voxel_depth * n_channels * u.Mpc
+
+        dz_ref = cosmo.z_to_dz(z_ref)
+        z_srt = cosmo.dz_to_z(dz_ref + dz_inc / 2)
+        z_end = cosmo.dz_to_z(dz_ref + dz_len + dz_inc / 2)
+
+        z_bins = Cosmo.f_to_z(np.linspace(Cosmo.z_to_f(z_srt), Cosmo.z_to_f(z_end), n_channels))
+
+        chunk_z_bins = []
+        chunk_values = []
+        chunk_voxels = []
 
         if show_chunks:
             print("Chunk data:")
@@ -139,15 +148,14 @@ class Chunker:
             i = int(c - b / 2)
             f = int(c + b / 2)
 
-            if cosmo is not None:
-                z = np.array(
-                    [
-                        cosmo.dz_to_z(dz_ref + i * dz_inc),
-                        cosmo.dz_to_z(dz_ref + c * dz_inc),
-                        cosmo.dz_to_z(dz_ref + f * dz_inc),
-                    ]
-                )
-                chunk_z_bins.append(z)
+            z_sel = z_bins
+            z = np.array(
+                [
+                    z_sel.min(),
+                    z_sel.median(),
+                    z_sel.max(),
+                ]
+            )
 
             if show_chunks:
                 print(
@@ -165,17 +173,12 @@ class Chunker:
             chunk_bounds.append(np.array([i, c, f]))
 
         chunk_bounds = np.array(chunk_bounds)
-
-        if cosmo is not None:
-            chunk_z_bins = np.array(chunk_z_bins)
+        chunk_z_bins = np.array(chunk_z_bins)
 
         if show_chunks:
             print("+" + "—" * 86 + "+")
 
-        if cosmo is not None:
-            return chunk_bounds, chunk_z_bins
-        else:
-            return chunk_bounds
+        return chunk_bounds, chunk_z_bins
 
 
 class ChipsManager:

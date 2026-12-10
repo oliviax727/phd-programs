@@ -74,7 +74,7 @@ print(strs)
 
 # ===
 
-# Import the FITS data
+# FIXME: Import (and plot) the RENORMALISED FITS data
 
 from astropy.io import fits
 
@@ -84,73 +84,6 @@ with fits.open("/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/fiducial_
     data = np.flip(np.moveaxis(hdul[0].data, 0, -1), -1)
 
 print(data.shape)
-
-# ===
-
-# Calculate BT's from stokes I data provided by fits file
-for i, (f, s) in enumerate(zip(frqs, strs)):
-    data[:, :, i] = (omath.flux_to_brightness_temperature(fv=data[:, :, i], fxy=f, dphi=s, dtheta=s) * 1000) - 27
-
-print(data.max(), data.min())
-
-# ===
-
-temps_unscaled = data.flatten()
-
-zero_point = temps_unscaled.max()  # Define the zero point to force logarithmic bins
-temps = zero_point - temps_unscaled
-temps = temps[temps > 0]
-
-# ===
-
-fig, ax = plt.subplots(layout="constrained")
-
-ax.set_title("Full-Cube Temperature Distribution")
-ax.set_xlabel(r"$T_b$ (mK)")
-ax.set_ylabel(r"Frequency")
-
-bins = np.logspace(np.log10(temps.min()), np.log10(temps.max()), 50)
-ax.hist(temps, bins=bins, histtype="bar")
-
-ax.xaxis.set_inverted(True)
-ax.set_xscale("log")
-ax.set_yscale("log")
-
-print(np.trunc(-np.log10(-temps_unscaled.min())), np.trunc(np.log10(temps_unscaled.max())))
-
-major_tick_base = [
-    np.arange(3.0, 0.0, -1.0),
-    0,
-    np.arange(1.0, 2.0, 1.0),
-]
-
-print(major_tick_base)
-
-major_ticks = np.concatenate(
-    [
-        zero_point + 10 ** major_tick_base[0],
-        [zero_point],
-        zero_point - 10 ** major_tick_base[2],
-    ]
-)
-
-major_tick_labels = np.concatenate(
-    [
-        np.array([r"$-10^" + str(int(x)) + r"$" for x in major_tick_base[0]]),
-        ["0"],
-        np.array([r"$10^" + str(int(x)) + r"$" for x in major_tick_base[2]]),
-    ]
-)
-
-print(major_ticks, major_tick_labels)
-
-ax.set_xticks(major_ticks)
-ax.set_xticklabels(major_tick_labels)
-
-ax.tick_params(which="minor", length=3)
-# ax.xaxis.set_major_locator(plt.LogLocator(base=10))
-
-plt.savefig("img/temps.png")
 
 # ===
 

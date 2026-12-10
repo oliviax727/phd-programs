@@ -10,6 +10,12 @@
 
 print("Running power spectra analysis pipeline ...")
 
+# FIXME: Get this file working!
+
+# FIXME: Add Spline Interpolation
+
+# FIXME: Add Renormalisation
+
 # ===
 
 from matplotlib import pyplot as plt, colors as plc
