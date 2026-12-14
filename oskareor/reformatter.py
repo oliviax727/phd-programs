@@ -517,9 +517,8 @@ class SimulationReformatter:
         max_freq_res_hz = max_freq_res.to_value(u.Hz)
 
         # Configure d variable
-        d = np.shape(values)
-
-        # FIXME: Call SKAMath Spline Regridder
+        if d is None:
+            d = np.shape(values)
 
         for x in range(d[0]):
             for y in range(d[1]):
@@ -553,6 +552,56 @@ class SimulationReformatter:
         print("\nRegrid complete.")
 
         return values, voxels
+
+    @staticmethod
+    def regrid_datacube_endomorphism(values, voxels, z_ref=5.5, cosmology=eorcosmo()):
+        """Regrids a datacube of brightness temperature values according to their corresponding fluxes, ensures the output array is of the same units and coordinates as the original cube (i.e. comoving distance and temperature).
+
+        :param values: The simulation datacube in units of Kelvin.
+        :param voxels: An array describing a series of voxel dimensions corresponding to each simulation datacube voxel element in units of (cMpc, cMpc, cMps).
+        :param z_ref: Refrence redshift, the ending redshift of the simulation.
+        :param require_regrid: If true then always reformat frequency bins, if false, reformat only when max frequency resolution is met.
+        :param max_freq_res: Maximum allowable voxel frequency resolution.
+        :param cosmology: The specific cosmology parameters in the form of a custom eorcosmo object.
+        """
+
+        cvox = (np.cumsum(voxels[:, :, :, 2], axis=2) - voxels[:, :, :, 2] / 2) * u.Mpc
+        dz_ref = cosmology.z_to_dz(z_ref)
+        freq_bins_init = cosmology.z_to_f(cosmology.dz_to_z(dz_ref + cvox))
+        d = values.shape
+
+        for x in range(d[0]):
+            for y in range(d[1]):
+
+                print("\rRegridding spaxel # (", x, ",", y, ")", "of", "(", d[0], ",", d[1], ")", end="")
+
+                # Set the values as being in the middle of each bin
+                freq_values = freq_bins_init[x, y, :]
+
+                # Create interpolation B-spline
+                bspline = misp(freq_values, values[x, y, :])
+
+                # Generate evenly-distributed frequency array
+                new_freq, freq_bandw = np.linspace(freq_values[0], freq_values[-1], d[2], retstep=True)
+
+                # Perform Regrid
+                new_temp = bspline(new_freq)
+
+                # Create array of uniform bin sizes
+                freq_bins = np.ones(d[2]) * freq_bandw
+
+                # Save variables
+                voxels[x, y, :, 2] = freq_bins
+                values[x, y, :] = new_temp
+
+        print("\nRegrid complete.")
+
+        f_ref = cosmology.z_to_f(z_ref)
+        cvox = (np.cumsum(voxels[:, :, :, 2], axis=2) - voxels[:, :, :, 2] / 2) * u.Hz
+        dz_bins = cosmology.z_to_dz(cosmology.f_to_z(f_ref - cvox)).to_value(u.Mpc)
+        voxels[:, :, :, 2] = np.diff(dz_bins, axis=2, prepend=dz_ref.to_value(u.Mpc))
+
+        return values, voxels, cvox
 
     @staticmethod
     def calculate_cumulative_voxels(voxels, f_ref=200 * u.MHz, phase_ref_point=omath.ZENITH_530):

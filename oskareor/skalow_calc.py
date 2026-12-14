@@ -243,6 +243,45 @@ class SKAMath:
         return tb
 
     @staticmethod
+    def baseline_meters(d: float, f: float) -> float:
+        """Convert a distance in units of wavelength to metres. Assumes SI units."""
+        return d * c.c.si.value / f
+
+    @staticmethod
+    def baseline_wavelengths(d: float, f: float) -> float:
+        """Convert a distance in units of metres to wavelengths. Assumes SI units."""
+        return d * f / c.c.si.value
+
+    @staticmethod
+    def beam_flux_to_brightness_temperature(
+        Fv: np.ndarray[float], fxy: float, Dmax: float, is_metres: bool = True, true_mean: float = None
+    ) -> np.ndarray[float]:
+        """Given the stokes I fluxes of a channel in Jansky per beam, frequency, array size, and intended means, calculate the offset brightness temperature in Kelvin.
+
+        :param Fv: The channel of observed flux values. In units of Jansky per beam.
+        :param fxy: The frequency of the channel. Must be provided in units of Hertz.
+        :param Dmax: The size of the telescope array. Must be provided in units of Metres or Wavelengths.
+        :param is_metres: Whether the provided Dmax value is in units of wavelengths or metres.
+        :param true_mean: The true mean of the channel in Kelvin, if None then don't offset values.
+
+        :return tb: The brightness temperature. Must be provided in Kelvin.
+        """
+
+        # Convert antenna array size to beam radius
+        if is_metres:
+            Dmax = SKAMath.baseline_wavelengths(Dmax, fxy)
+        R_beam = np.asin(1.22 / Dmax) / 2
+
+        # Calculate solid angle per beam
+        sigma_beam = np.pi * R_beam**2
+
+        # Convert Fv to brightness temperatures
+        Tb = (lambda fv: SKAMath.flux_to_brightness_temperature(fv=fv, fxy=fxy, dtheta=sigma_beam, dphi=1.0))(Fv)
+
+        # Offset data by required amount and return
+        return Tb - (Tb.mean() - true_mean)
+
+    @staticmethod
     def brightness_temperature_to_linewidth(tb: float) -> float:
         """Takes the brightness temperature emission. Assumes that the kinetic gas temperature is coupled with the spin temperature and the brightness temperature (generally correct for z < 25).
 
@@ -253,10 +292,6 @@ class SKAMath:
 
         # Calculate linewidth in Hz
         return (tb**0.5) * SKAMath.SIGMA_F_FLOAT
-
-    # FIXME: Add Renormalisation Function
-
-    # FIXME: Add Spline Interpolation
 
 
 class EoRCosmology:
@@ -326,12 +361,12 @@ class EoRCosmology:
     @staticmethod
     def baseline_meters(d: float, z: float) -> Quantity:
         """Convert a distance in units of wavelength to metres."""
-        return (d * c.c / EoRCosmology.z_to_f(z)).to(u.m)
+        return SKAMath.baseline_meters(d, EoRCosmology.z_to_f(z).to_value(u.Hz)) * u.m
 
     @staticmethod
     def baseline_wavelengths(d: Quantity, z: float) -> float:
         """Convert a distance in units of metres to wavelengths."""
-        return (d * EoRCosmology.z_to_f(z) / c.c).to_value(u.dimensionless_unscaled)
+        return SKAMath.baseline_wavelengths(d.to_value(u.m), EoRCosmology.z_to_f(z).to_value(u.Hz))
 
 
 class FileManager:
@@ -349,7 +384,7 @@ class FileManager:
         data = np.zeros((512, 512, 1024))
 
         with fits.open(file) as hdul:
-            data = hdul[0].data
+            data = np.flip(np.moveaxis(hdul[0].data, 0, -1), -1)
 
         return data
 

@@ -18,6 +18,8 @@ print("Running power spectra analysis pipeline ...")
 
 # ===
 
+import json
+
 from matplotlib import pyplot as plt, colors as plc
 import numpy as np
 import sys
@@ -29,7 +31,7 @@ from astropy import units as u, constants as c
 # sys.path.append("/home/ohrf/Desktop/Curtin/phd-programs/")
 sys.path.append("/scratch/mwaeor/ohrw/phd-programs")
 from oskareor.reformatter import SimulationReformatter as simref
-from oskareor.power_spectra_analysis import ChipsManager as chipsm, PSTools as pst
+from oskareor.power_spectra_analysis import ChipsManager as chipsm, PSTools as pst, Chunker as chunker
 from chips_wrappers.ps_methods.chips_data import ChipsDataProducts as ChipsDataProducts
 from chips_wrappers.setup.make_args import get_args, FakeArgs
 from oskareor.skalow_calc import FileManager as ofmg, SKAMath as omath
@@ -42,56 +44,35 @@ print("[5%] Imported modules and paths.")
 
 path = ofmg.expand_path("/scratch/mwaeor/ohrw/oskareor.data/simulations/project1/fiducial_lightcone_simulation.h5")
 
-h5, z_ref, v, voxels, cosmology = simref.extract_h5_data(path)
-data = h5
-
-cosmology.h0 = 67.66 * u.km / u.s / u.Mpc
+h5, z_ref, _, voxels, cosmology = simref.extract_h5_data(path)
 
 # ===
 
-# Import the h5 File Data
-file = h5py.File(path)
-data = np.array(file["lightcones"]["brightness_temp"])
-dist = np.array(file["lightcone_distances"])
-inpd = file["InputParameters"]
+# Regrid the idealised cube using equal-frequency bins
+h5, voxels, fvox = simref.regrid_datacube_endomorphism(h5, voxels, z_ref, cosmology)
 
 # ===
 
-# Cosmology data
-cosmo = cosmology
-btzs = cosmology.dz_to_z(dist * u.Mpc)
-print(btzs)
-
-frqs = 1.420e9 / (btzs + 1)
-print(frqs)
-
-strs = np.arctan(2 / dist)
-print(strs)
-
-# ===
-
-print("[10%] Imported raw simulation HDF5 data.")
+print("[10%] Imported redistributed simulation HDF5 data.")
 
 # ===
 
 # Import the FITS data
 
-from astropy.io import fits
-
-print(data.shape)
-
-with fits.open("/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/fiducial_datacube.fits") as hdul:
-    data = np.flip(np.moveaxis(hdul[0].data, 0, -1), -1)
-
-print(data.shape)
+fits = ofmg.read_fits_to_array("/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/fiducial_datacube.fits")
 
 # ===
 
 # Calculate BT's from stokes I data provided by fits file
-for i, (f, s) in enumerate(zip(frqs, strs)):
-    data[:, :, i] = (omath.flux_to_brightness_temperature(fv=data[:, :, i], fxy=f, dphi=s, dtheta=s) * 1000) - 27
 
-print(data.max(), data.min())
+h5_mean_K = h5.mean() / 1000
+
+for i in fits.shape[2]:
+    fits[:, :, i] = omath.beam_flux_to_brightness_temperature(
+        fits[:, :, i], np.mean(fvox[:, :, i]), 1000, True, h5_mean_K
+    )
+
+fits = fits * 1000
 
 # ===
 
@@ -101,91 +82,16 @@ print("[15%] Imported renormalised FITS image Data.")
 
 # Print channel centres, widths, and start/end points and append to an accumulator list
 
-
-def chunk_array(data, voxels, n_chunks=32, show_chunks=False, z_ref=5.5, cosmo=cosmology):
-    """Split a large 3-dimensional datacube into a series of overlapping, evenly distributed, and fixed-size chunks for analysis in a power spectra.
-
-    :param data: The 3-dimensional array to divide into chunks.
-    :param voxels: The 4-dimensional voxel array to divide into chunks.
-    :param n_chunks: The number of chunks to split the data in.
-    :param show_chunks: Whether to show the chunk boundaries, defaults to False
-    :param z_ref: The starting redshift of the box.
-    :param cosmo: The EoRCosmology object for the box.
-
-    :return (chunks, voxels, z_bins): Two 4-dimensional arrays containing each 3-dimensional chunk, one containing temperature values in Kelvin and the other voxel dimensions in cMpc. The third argument describes the start, middle, and end z-values for each chunk.
-    """
-
-    print("Dividing array into chunks ...")
-
-    b = 2 * int(data.shape[2] / n_chunks)  # Chunk size
-    dz_inc = np.mean(voxels[:, :, :, 2]) * u.Mpc  # Average voxel depth
-    dz_ref = cosmo.z_to_dz(z_ref) + dz_inc
-
-    chunk_values = []
-    chunk_voxels = []
-    chunk_z_bins = []
-
-    if show_chunks:
-        print("Chunk data:")
-        print("+" + "—" * 86 + "+")
-        print("| Chunk No.        Range ([start, end])    Centre      Length    Redshift Bins         |")
-        print("+" + "—" * 86 + "+")
-
-    for k in range(n_chunks - 1):
-        c = int(b / 2 * (k + 1))
-        i = int(c - b / 2)
-        f = int(c + b / 2)
-
-        z = np.array(
-            [
-                cosmo.dz_to_z(dz_ref + i * dz_inc),
-                cosmo.dz_to_z(dz_ref + c * dz_inc),
-                cosmo.dz_to_z(dz_ref + f * dz_inc),
-            ]
-        )
-
-        if show_chunks:
-            print(
-                f"| {k}"
-                + " " * (4 - len(str(k)))
-                + " " * 19
-                + f"[{i: 5d}, {f: 5d}]"
-                + " " * 5
-                + f"{c: 5d}"
-                + " " * 9
-                + f"{b:3d}    "
-                + f"[{z[0]:-5.2f}, {z[1]:-5.2f}, {z[2]:-5.2f}] |"
-            )
-
-        chunk_values.append(data[:, :, i:f])
-        chunk_voxels.append(voxels[:, :, i:f])
-        chunk_z_bins.append(z)
-
-    chunk_values = np.array(chunk_values)
-    chunk_voxels = np.array(chunk_voxels)
-    chunk_z_bins = np.array(chunk_z_bins)
-
-    if show_chunks:
-        print("+" + "—" * 86 + "+")
-
-    print(f"Final post-chunk shape: {chunk_values.shape}")
-
-    return chunk_values, chunk_voxels, chunk_z_bins
-
-
-chunk_values_pre, chunk_voxels, chunk_z_bins = chunk_array(data=h5, voxels=voxels, show_chunks=True, z_ref=z_ref)
-chunk_values_pst, _, _ = chunk_array(data=data, voxels=voxels, show_chunks=True, z_ref=z_ref)
+chunk_values_pre, chunk_voxels, chunk_z_bins = chunker.chunk_array(
+    data=h5, voxels=voxels, show_chunks=True, z_ref=z_ref
+)
+chunk_values_pst, _, _ = chunker.chunk_array(data=fits, voxels=voxels, show_chunks=True, z_ref=z_ref)
 
 # ===
 
 print("[30%] Chunked array data.")
 
 # ===
-
-
-def mean_bins(arr):
-    """Calculate the arithmetic mean between each point in an array."""
-    return (arr[1:] + arr[:-1]) / 2
 
 
 def blackman_harris_window(n, N):
