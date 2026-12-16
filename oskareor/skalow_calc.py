@@ -522,9 +522,9 @@ class SKAString:
         return start + np.arange(0, num) * step
 
     @staticmethod
-    def mean_bins(arr):
-        """Calculate the arithmetic mean between each point in an array."""
-        return (arr[1:] + arr[:-1]) / 2
+    def mean_bins(arr: np.ndarray, axis: int = 0) -> np.ndarray:
+        """Calculate the arithmetic mean between each point along an array axis. Reduces the array dimension by 1 in the specified axis."""
+        return np.apply_along_axis(func1d=(lambda ax: (ax[1:] + ax[:-1]) / 2), arr=arr, axis=axis)
 
 
 # TODO: Type-guard everything

@@ -8,19 +8,18 @@
 # SBATCH --account=mwaeor
 # SBATCH --export=NONE
 
+
+def pcol(s):
+    return r"\033[92m" + s + r"\033[0m"
+
+
 print("Running power spectra analysis pipeline ...")
-
-# FIXME: Get this file working!
-
-# FIXME: Add Spline Interpolation
-
-# FIXME: Add Renormalisation
 
 # ===
 
 import json
 
-from matplotlib import pyplot as plt, colors as plc
+from matplotlib import pyplot as plt, colors
 import numpy as np
 import sys
 import h5py
@@ -38,28 +37,46 @@ from oskareor.skalow_calc import FileManager as ofmg, SKAMath as omath
 
 # ===
 
-print("[5%] Imported modules and paths.")
+print(f"{pcol("[5%]")} Imported modules and paths.")
 
 # ===
 
 path = ofmg.expand_path("/scratch/mwaeor/ohrw/oskareor.data/simulations/project1/fiducial_lightcone_simulation.h5")
 
-h5, z_ref, _, voxels, cosmology = simref.extract_h5_data(path)
+h5_old, z_ref, _, voxels_old, cosmology = simref.extract_h5_data(path)
+
+print(f"{pcol("[10%]")} Imported HDF5 data.")
 
 # ===
 
 # Regrid the idealised cube using equal-frequency bins
-h5, voxels, fvox = simref.regrid_datacube_endomorphism(h5, voxels, z_ref, cosmology)
+h5, voxels, fvox = simref.regrid_datacube_endomorphism(h5_old, voxels_old, z_ref, cosmology)
+
+print(f"{pcol("[20%]")} Regridded HDF5 Data.")
 
 # ===
 
-print("[10%] Imported redistributed simulation HDF5 data.")
+# Test the regrid
+
+print(fvox[0, 0, :, 2])
+
+plt.plot(np.cumsum(np.mean(voxels_old, axis=(0, 1)), axis=2), np.median(h5_old, axis=(0, 1)), label="Original")
+plt.plot(np.cumsum(np.mean(voxels, axis=(0, 1)), axis=2), np.median(h5, axis=(0, 1)), label="Regridded")
+plt.xlabel("Distance from Refrence Redshift (cMpc)")
+plt.ylabel("Median Channel Brightness Temperature (mK)")
+plt.legend()
+plt.savefig("img/regrid-test.png")
+
+# ===
+
+print(f"{pcol("[25%]")} Plotted HDF5 Data regrid test.")
 
 # ===
 
 # Import the FITS data
 
 fits = ofmg.read_fits_to_array("/scratch/mwaeor/ohrw/oskareor.data/oskar.data/fiducial/fiducial_datacube.fits")
+old_fits = np.copy(fits)
 
 # ===
 
@@ -76,7 +93,112 @@ fits = fits * 1000
 
 # ===
 
-print("[15%] Imported renormalised FITS image Data.")
+# Test the renormalisation
+
+fig, ax = plt.subplots(layout="constrained")
+
+ax.set_title("Renormalised Temperature Distribution")
+ax.set_xlabel(r"$T_b$ (mK)")
+ax.set_ylabel(r"Frequency")
+
+ax.hist(h5, histtype="step", label="Pre-OSKAR", bins=128)
+ax.hist(old_fits, histtype="step", label="Post-OSKAR", bins=128)
+ax.hist(fits, histtype="step", label="Bilinear Renorm.", bins=128)
+
+ax.set_xscale("symlog")
+ax.set_yscale("log")
+
+fig.legend()
+
+plt.savefig("img/renorm-test.png")
+
+# ===
+
+print(f"{pcol("[30%]")} Imported and renormalised FITS image data.")
+
+# ===
+
+# Plot the lightcone
+
+# EoR colour map
+EoR_colour = colors.LinearSegmentedColormap.from_list(
+    "mycmap",
+    [(0, "white"), (0.125, "yellow"), (0.25, "orange"), (0.325, "red"), (0.5, "black"), (0.75, "blue"), (1, "cyan")],
+)
+
+eor_cmap = {
+    "map": EoR_colour,
+    "norm": colors.TwoSlopeNorm(0, -160, 40),
+    "ticks": np.arange(-160, 41, 10),
+    "bounds": np.linspace(-160, 40, 257),
+    "dist": "uniform",
+}
+
+# Calculate redshifts
+btzs = cosmology.f_to_z(np.mean(fvox, axis=(0, 1)))
+
+# Snapshots
+
+channels = 126 + np.arange(8) * 128
+
+fig = plt.figure(layout="constrained", figsize=(12, 12))
+gs = fig.add_gridspec(nrows=4, ncols=4)
+ax = [fig.add_subplot(gs[r, c]) for r in range(2) for c in range(4)]
+
+fig.suptitle("Single-Channel Slices for the Fiducial Simulation Cube")
+
+for i, chn in enumerate(channels):
+    im = ax[i].imshow(fits[:, :, chn], cmap=eor_cmap["map"], norm=eor_cmap["norm"])
+    ax[i].set_xticks([])
+    ax[i].set_yticks([])
+    ax[i].set_title(f"Ch. #{chn+1} (z = {btzs[chn]:3.2f})")
+
+# Lightcone
+
+
+def custom_image_ticks(values, labels, scaling=None):
+    if scaling is None:
+        scaling = lambda x: x
+    scaling = np.vectorize(scaling)
+    values = scaling(values)
+    labels = scaling(labels)
+    scales = np.interp(labels, values, np.arange(values.shape[0]))
+    return scales, labels
+
+
+axl = fig.add_subplot(gs[2:, :])
+
+axl.set_title(r"Lightcone of the Fiducial Model at $0^{\circ}\,\mathrm{RA}$")
+
+im = axl.imshow(fits[255, :, :], cmap=eor_cmap["map"], norm=eor_cmap["norm"])
+
+axl.set_xticks(*custom_image_ticks(btzs, np.arange(6, 14, 1)))
+axl.set_yticks(*custom_image_ticks(np.arange(512) * 2, np.arange(0, 1025, 128), scaling=(lambda x: x - 512)))
+
+nrows, ncols = im.get_size()
+aspect_ratio = ncols / nrows
+
+axl.set_ylabel(r"Physical Distance from Zenith $\sim -27^{\circ}\,\mathrm{Dec}$ ($\mathrm{cMpc}$)")
+axl.set_xlabel("Redshift")
+
+cbar = fig.colorbar(
+    im,
+    ax=[*ax, axl],
+    label="Brightness Temperature (mK)",
+    aspect=40,
+    boundaries=eor_cmap["bounds"],
+    spacing=eor_cmap["dist"],
+    ticks=eor_cmap["ticks"],
+)
+
+cbar.ax.yaxis.set_ticks_position("left")
+cbar.ax.yaxis.set_label_position("left")
+
+plt.savefig("img/bta_fits_cube.png")
+
+# ===
+
+print(f"{pcol("[35%]")} Plotted the FITS lightcone.")
 
 # ===
 
@@ -89,7 +211,7 @@ chunk_values_pst, _, _ = chunker.chunk_array(data=fits, voxels=voxels, show_chun
 
 # ===
 
-print("[30%] Chunked array data.")
+print(f"{pcol("[45%]")} Chunked the data.")
 
 # ===
 
@@ -179,7 +301,7 @@ def plot_1dps_axis(ax, k, ps1d, z_bin, color=(0.0, 0.0, 0.0)):
     """Plots a 1-dimensional power spectrum onto a given axis."""
 
     ax.plot(
-        mean_bins(k),
+        omath.mean_bins(k),
         ps1d,
         label=r"$z = " + f"{z_bin[1]:.2f}" + r"\pm" + f"{(z_bin[2] - z_bin[0])/2:.2f}" + r"$",
         color=color,
@@ -205,7 +327,8 @@ primary_data = np.empty((3, 8), dtype=ChunkData)
 # Get PS for specific chunks
 for i in range(8):
     # Output
-    print(f"[{int(np.round(30 + 45 * i/8))}%] Extracting power spectra data ...")
+    pstr = f"[{int(np.round(45 + 45 * i/8))}%]"
+    print(f"{pcol(pstr)} Extracting power spectra data ...")
 
     # Select chunks
     chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
@@ -235,7 +358,7 @@ for i in range(8):
 
     primary_data[2, i] = {"ps2d": ps2d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": int}
 
-print("[75%] Extracted power spectra data.")
+print(f"{"[90%]"} Extracted power spectra data.")
 
 # ===
 
@@ -288,7 +411,7 @@ plt.savefig("img/chips_1dps.png")
 
 # ===
 
-print("[80%] Plotted 1D Power Spectra.")
+print(f"{"[95%]"} Plotted 1D Power Spectra.")
 
 # ===
 
@@ -363,8 +486,6 @@ plt.savefig("img/chips_2dps.png")
 
 # ===
 
-print("[85%] Plotted 2D Power Spectra.")
+print(f"{"[100%]"} Plotted 2D Power Spectra.")
 
-# ===
-
-print("[100%] (Extra Stuff).")
+print("Process complete.")

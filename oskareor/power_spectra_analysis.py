@@ -134,8 +134,6 @@ class Chunker:
         z_bins = Cosmo.f_to_z(np.linspace(Cosmo.z_to_f(z_srt), Cosmo.z_to_f(z_end), n_channels))
 
         chunk_z_bins = []
-        chunk_values = []
-        chunk_voxels = []
 
         if show_chunks:
             print("Chunk data:")

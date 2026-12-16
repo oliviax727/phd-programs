@@ -565,10 +565,12 @@ class SimulationReformatter:
         :param cosmology: The specific cosmology parameters in the form of a custom eorcosmo object.
         """
 
-        cvox = (np.cumsum(voxels[:, :, :, 2], axis=2) - voxels[:, :, :, 2] / 2) * u.Mpc
+        print("Performing regrid ...")
+
+        f_ref = cosmology.z_to_f(z_ref)
         dz_ref = cosmology.z_to_dz(z_ref)
-        freq_bins_init = cosmology.z_to_f(cosmology.dz_to_z(dz_ref + cvox))
         d = values.shape
+        fvox = np.copy(values)
 
         for x in range(d[0]):
             for y in range(d[1]):
@@ -576,7 +578,12 @@ class SimulationReformatter:
                 print("\rRegridding spaxel # (", x, ",", y, ")", "of", "(", d[0], ",", d[1], ")", end="")
 
                 # Set the values as being in the middle of each bin
-                freq_values = freq_bins_init[x, y, :]
+                freq_values = (
+                    f_ref
+                    - cosmology.z_to_f(
+                        cosmology.dz_to_z(dz_ref + (np.cumsum(voxels[x, y, :, 2]) - voxels[x, y, :, 2] / 2) * u.Mpc)
+                    )
+                ).to_value(u.Hz)
 
                 # Create interpolation B-spline
                 bspline = misp(freq_values, values[x, y, :])
@@ -588,20 +595,19 @@ class SimulationReformatter:
                 new_temp = bspline(new_freq)
 
                 # Create array of uniform bin sizes
-                freq_bins = np.ones(d[2]) * freq_bandw
+                freq_bins = f_ref - new_freq
+
+                # Calculate new voxel dimensions
+                dz_bins = cosmology.z_to_dz(cosmology.f_to_z(freq_bins * u.Hz)).to_value(u.Mpc)
 
                 # Save variables
-                voxels[x, y, :, 2] = freq_bins
+                fvox[x, y, :] = freq_bins - freq_bandw / 2
+                voxels[x, y, :, 2] = np.diff(dz_bins, prepend=dz_ref.to_value(u.Mpc))
                 values[x, y, :] = new_temp
 
         print("\nRegrid complete.")
 
-        f_ref = cosmology.z_to_f(z_ref)
-        cvox = (np.cumsum(voxels[:, :, :, 2], axis=2) - voxels[:, :, :, 2] / 2) * u.Hz
-        dz_bins = cosmology.z_to_dz(cosmology.f_to_z(f_ref - cvox)).to_value(u.Mpc)
-        voxels[:, :, :, 2] = np.diff(dz_bins, axis=2, prepend=dz_ref.to_value(u.Mpc))
-
-        return values, voxels, cvox
+        return values, voxels, fvox
 
     @staticmethod
     def calculate_cumulative_voxels(voxels, f_ref=200 * u.MHz, phase_ref_point=omath.ZENITH_530):
