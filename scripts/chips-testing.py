@@ -58,7 +58,7 @@ print(f"{pcol("[20%]")} Regridded HDF5 Data.")
 
 # Test the regrid
 
-print(fvox[0, 0, :, 2])
+print(fvox[0, 0, :])
 
 plt.plot(np.cumsum(np.mean(voxels_old, axis=(0, 1)), axis=2), np.median(h5_old, axis=(0, 1)), label="Original")
 plt.plot(np.cumsum(np.mean(voxels, axis=(0, 1)), axis=2), np.median(h5, axis=(0, 1)), label="Regridded")

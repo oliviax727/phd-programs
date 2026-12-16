@@ -595,7 +595,7 @@ class SimulationReformatter:
                 new_temp = bspline(new_freq)
 
                 # Create array of uniform bin sizes
-                freq_bins = f_ref - new_freq
+                freq_bins = f_ref.to_value(u.Hz) - new_freq
 
                 # Calculate new voxel dimensions
                 dz_bins = cosmology.z_to_dz(cosmology.f_to_z(freq_bins * u.Hz)).to_value(u.Mpc)
