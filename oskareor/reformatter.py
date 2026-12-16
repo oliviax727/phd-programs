@@ -565,47 +565,31 @@ class SimulationReformatter:
         :param cosmology: The specific cosmology parameters in the form of a custom eorcosmo object.
         """
 
-        print("Performing regrid ...")
+        print("Performing endomorphic regrid ...")
 
-        f_ref = cosmology.z_to_f(z_ref)
-        dz_ref = cosmology.z_to_dz(z_ref)
-        d = values.shape
-        fvox = np.copy(values)
+        _, voxels, f_ref, _ = SimulationReformatter.transform_datacube_units(
+            values=values,
+            voxels=voxels,
+            z_ref=z_ref,
+            require_regrid=True,
+            cosmology=cosmology,
+        )
 
-        for x in range(d[0]):
-            for y in range(d[1]):
+        values, voxels = SimulationReformatter.regrid_datacube(values=values, voxels=voxels)
 
-                print("\rRegridding spaxel # (", x, ",", y, ")", "of", "(", d[0], ",", d[1], ")", end="")
+        print("Translating voxels back into cMpc ...")
 
-                # Set the values as being in the middle of each bin
-                freq_values = (
-                    f_ref
-                    - cosmology.z_to_f(
-                        cosmology.dz_to_z(dz_ref + (np.cumsum(voxels[x, y, :, 2]) - voxels[x, y, :, 2] / 2) * u.Mpc)
-                    )
-                ).to_value(u.Hz)
+        fvox = np.copy(voxels)
 
-                # Create interpolation B-spline
-                bspline = misp(freq_values, values[x, y, :])
+        def shifting(x):
+            """Add only half the cell bandwidth, do not center."""
+            return x - np.min(x, axis=2, keepdims=True) / 2
 
-                # Generate evenly-distributed frequency array
-                new_freq, freq_bandw = np.linspace(freq_values[0], freq_values[-1], d[2], retstep=True)
+        freqsum = f_ref.to_value(u.Hz) - shifting(np.cumsum(voxels[:, :, :, 2], axis=2))
 
-                # Perform Regrid
-                new_temp = bspline(new_freq)
+        distsum = cosmology.z_to_dz(cosmology.f_to_z(freqsum)).to_value(u.Mpc)
 
-                # Create array of uniform bin sizes
-                freq_bins = f_ref.to_value(u.Hz) - new_freq
-
-                # Calculate new voxel dimensions
-                dz_bins = cosmology.z_to_dz(cosmology.f_to_z(freq_bins * u.Hz)).to_value(u.Mpc)
-
-                # Save variables
-                fvox[x, y, :] = freq_bins - freq_bandw / 2
-                voxels[x, y, :, 2] = np.diff(dz_bins, prepend=dz_ref.to_value(u.Mpc))
-                values[x, y, :] = new_temp
-
-        print("\nRegrid complete.")
+        voxels = np.diff(distsum, axis=2, prepend=cosmology.z_to_dz(z_ref).to_value(u.Mpc))
 
         return values, voxels, fvox
 
