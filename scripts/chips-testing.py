@@ -2,7 +2,7 @@
 
 
 def pcol(s):
-    return r"\033[92m" + s + r"\033[0m"
+    return "\x1b[1;32m" + s + "\x1b[0m"
 
 
 print("Running power spectra analysis pipeline ...")
@@ -29,7 +29,7 @@ from oskareor.skalow_calc import FileManager as ofmg, SKAMath as omath
 
 # ===
 
-print(f"{pcol("[5%]")} Imported modules and paths.")
+print(pcol("[5%]"), "Imported modules and paths.")
 
 # ===
 
@@ -37,14 +37,14 @@ path = ofmg.expand_path("/scratch/mwaeor/ohrw/oskareor.data/simulations/project1
 
 h5_old, z_ref, _, voxels_old, cosmology = simref.extract_h5_data(path)
 
-print(f"{pcol("[10%]")} Imported HDF5 data.")
+print(pcol("[10%]"), "Imported HDF5 data.")
 
 # ===
 
 # Regrid the idealised cube using equal-frequency bins
 h5, voxels, fvox = simref.regrid_datacube_endomorphism(h5_old, voxels_old, z_ref, cosmology)
 
-print(f"{pcol("[20%]")} Regridded HDF5 Data.")
+print(pcol("[20%]"), "Regridded HDF5 Data.")
 
 # ===
 
@@ -61,7 +61,7 @@ plt.savefig("img/regrid-test.png")
 
 # ===
 
-print(f"{pcol("[25%]")} Plotted HDF5 Data regrid test.")
+print(pcol("[25%]"), "Plotted HDF5 Data regrid test.")
 
 # ===
 
@@ -106,7 +106,7 @@ plt.savefig("img/renorm-test.png")
 
 # ===
 
-print(f"{pcol("[30%]")} Imported and renormalised FITS image data.")
+print(pcol("[30%]"), "Imported and renormalised FITS image data.")
 
 # ===
 
@@ -190,7 +190,7 @@ plt.savefig("img/bta_fits_cube.png")
 
 # ===
 
-print(f"{pcol("[35%]")} Plotted the FITS lightcone.")
+print(pcol("[35%]"), "Plotted the FITS lightcone.")
 
 # ===
 
@@ -203,7 +203,7 @@ chunk_values_pst, _, _ = chunker.chunk_array(data=fits, voxels=voxels, show_chun
 
 # ===
 
-print(f"{pcol("[45%]")} Chunked the data.")
+print(pcol("[45%]"), "Chunked the data.")
 
 # ===
 
@@ -320,7 +320,7 @@ primary_data = np.empty((3, 8), dtype=ChunkData)
 for i in range(8):
     # Output
     pstr = f"[{int(np.round(45 + 45 * i/8))}%]"
-    print(f"{pcol(pstr)} Extracting power spectra data ...")
+    print(pcol(pstr), "Extracting power spectra data ...")
 
     # Select chunks
     chunk_sel = int(i * chunk_values_pre.shape[0] / 8) + 2
@@ -350,7 +350,7 @@ for i in range(8):
 
     primary_data[2, i] = {"ps2d": ps2d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": int}
 
-print(f"{"[90%]"} Extracted power spectra data.")
+print(pcol("[90%]"), "Extracted power spectra data.")
 
 # ===
 
@@ -403,7 +403,7 @@ plt.savefig("img/chips_1dps.png")
 
 # ===
 
-print(f"{"[95%]"} Plotted 1D Power Spectra.")
+print(pcol("[90%]"), "Plotted 1D Power Spectra.")
 
 # ===
 
@@ -478,6 +478,6 @@ plt.savefig("img/chips_2dps.png")
 
 # ===
 
-print(f"{"[100%]"} Plotted 2D Power Spectra.")
+print(pcol("[100%]"), "Plotted 2D Power Spectra.")
 
 print("Process complete.")
