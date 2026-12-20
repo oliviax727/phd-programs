@@ -52,8 +52,8 @@ print(pcol("[20%]"), "Regridded HDF5 Data.")
 
 print(fvox[0, 0, :])
 
-plt.plot(np.cumsum(np.mean(voxels_old, axis=(0, 1)), axis=2), np.median(h5_old, axis=(0, 1)), label="Original")
-plt.plot(np.cumsum(np.mean(voxels, axis=(0, 1)), axis=2), np.median(h5, axis=(0, 1)), label="Regridded")
+plt.plot(np.cumsum(np.mean(voxels_old[:, :, :, 2], axis=(0, 1))), np.median(h5_old, axis=(0, 1)), label="Original")
+plt.plot(np.cumsum(np.mean(voxels[:, :, :, 2], axis=(0, 1))), np.median(h5, axis=(0, 1)), label="Regridded")
 plt.xlabel("Distance from Refrence Redshift (cMpc)")
 plt.ylabel("Median Channel Brightness Temperature (mK)")
 plt.legend()
@@ -76,7 +76,7 @@ old_fits = np.copy(fits)
 
 h5_mean_K = h5.mean() / 1000
 
-for i in fits.shape[2]:
+for i in range(fits.shape[2]):
     fits[:, :, i] = omath.beam_flux_to_brightness_temperature(
         fits[:, :, i], np.mean(fvox[:, :, i]), 1000, True, h5_mean_K
     )
@@ -93,9 +93,9 @@ ax.set_title("Renormalised Temperature Distribution")
 ax.set_xlabel(r"$T_b$ (mK)")
 ax.set_ylabel(r"Frequency")
 
-ax.hist(h5, histtype="step", label="Pre-OSKAR", bins=128)
-ax.hist(old_fits, histtype="step", label="Post-OSKAR", bins=128)
-ax.hist(fits, histtype="step", label="Bilinear Renorm.", bins=128)
+ax.hist(h5.flatten(), histtype="step", label="Pre-OSKAR", bins=128)
+ax.hist(old_fits.flatten(), histtype="step", label="Post-OSKAR", bins=128)
+ax.hist(fits.flatten(), histtype="step", label="Bilinear Renorm.", bins=128)
 
 ax.set_xscale("symlog")
 ax.set_yscale("log")
@@ -127,7 +127,7 @@ eor_cmap = {
 }
 
 # Calculate redshifts
-btzs = cosmology.f_to_z(np.mean(fvox, axis=(0, 1)))
+btzs = cosmology.f_to_z(u.Hz * np.mean(fvox, axis=(0, 1)))
 
 # Snapshots
 
@@ -151,7 +151,6 @@ for i, chn in enumerate(channels):
 def custom_image_ticks(values, labels, scaling=None):
     if scaling is None:
         scaling = lambda x: x
-    scaling = np.vectorize(scaling)
     values = scaling(values)
     labels = scaling(labels)
     scales = np.interp(labels, values, np.arange(values.shape[0]))
@@ -447,6 +446,9 @@ for i in range(8):
         None,
         False,
     )
+
+    ax[i + 8].set_xlim(right=1)
+    ax[i + 16].set_xlim(right=1)
 
 # Add colorbar common to both sections
 cb = fig.colorbar(

@@ -266,11 +266,11 @@ class SKAMath:
 
         :return tb: The brightness temperature. Must be provided in Kelvin.
         """
-
+        
         # Convert antenna array size to beam radius
         if is_metres:
             Dmax = SKAMath.baseline_wavelengths(Dmax, fxy)
-        R_beam = np.asin(1.22 / Dmax) / 2
+        R_beam = np.arcsin(1.22 / Dmax) / 2
 
         # Calculate solid angle per beam
         sigma_beam = np.pi * R_beam**2

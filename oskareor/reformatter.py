@@ -579,19 +579,17 @@ class SimulationReformatter:
 
         print("Translating voxels back into cMpc ...")
 
-        fvox = np.copy(voxels)
-
         def shifting(x):
             """Add only half the cell bandwidth, do not center."""
             return x - np.min(x, axis=2, keepdims=True) / 2
 
         freqsum = f_ref.to_value(u.Hz) - shifting(np.cumsum(voxels[:, :, :, 2], axis=2))
 
-        distsum = cosmology.z_to_dz(cosmology.f_to_z(freqsum)).to_value(u.Mpc)
+        distsum = cosmology.z_to_dz(cosmology.f_to_z(freqsum * u.Hz)).to_value(u.Mpc)
 
-        voxels = np.diff(distsum, axis=2, prepend=cosmology.z_to_dz(z_ref).to_value(u.Mpc))
+        voxels[:, :, :, 2] = np.diff(distsum, axis=2, prepend=cosmology.z_to_dz(z_ref).to_value(u.Mpc))
 
-        return values, voxels, fvox
+        return values, voxels, freqsum
 
     @staticmethod
     def calculate_cumulative_voxels(voxels, f_ref=200 * u.MHz, phase_ref_point=omath.ZENITH_530):
