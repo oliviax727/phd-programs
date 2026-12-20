@@ -72,7 +72,7 @@ class Chunker:
             z = np.array(
                 [
                     z_sel.min(),
-                    z_sel.median(),
+                    z_sel.mean(),
                     z_sel.max(),
                 ]
             )
