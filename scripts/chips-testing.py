@@ -304,7 +304,7 @@ def plot_1dps_axis(ax, k, ps1d, z_bin, color=(0.0, 0.0, 0.0)):
 
 # Define a class for keeping/holding chunk data
 class ChunkData(object):
-    def __init__(self, ps2d, ps1d, k_perp, k_para, k_norm, z_bin, index: int):
+    def __init__(ps2d, ps1d, k_perp, k_para, k_norm, z_bin, index: int):
         self.ps2d = ps2d
         self.ps1d = ps1d
 
