@@ -68,7 +68,7 @@ class Chunker:
             i = int(c - b / 2)
             f = int(c + b / 2)
 
-            z_sel = z_bins
+            z_sel = z_bins[i:f]
             z = np.array(
                 [
                     z_sel.min(),
@@ -146,7 +146,7 @@ class Chunker:
             i = int(c - b / 2)
             f = int(c + b / 2)
 
-            z_sel = z_bins
+            z_sel = z_bins[i:f]
             z = np.array(
                 [
                     z_sel.min(),
