@@ -304,24 +304,16 @@ def plot_1dps_axis(ax, k, ps1d, z_bin, color=(0.0, 0.0, 0.0)):
 
 # Define a class for keeping/holding chunk data
 class ChunkData(object):
-    ps2d: np.typing.NDArray[np.float64]
-    ps1d: np.typing.NDArray[np.float64]
-    k_perp: np.typing.NDArray[np.float64]
-    k_para: np.typing.NDArray[np.float64]
-    k_norm: np.typing.NDArray[np.float64]
-    z_bin: np.typing.NDArray[np.float64]
-    index: int
+    def __init__(self, ps2d, ps1d, k_perp, k_para, k_norm, z_bin, index: int):
+        self.ps2d = ps2d
+        self.ps1d = ps1d
 
-    def __init__(indict: dict):
-        self.ps2d = indict["ps2d"]
-        self.ps1d = indict["ps1d"]
+        self.k_perp = k_perp
+        self.k_para = k_para
+        self.k_norm = k_norm
 
-        self.k_perp = indict["k_perp"]
-        self.k_para = indict["k_para"]
-        self.k_norm = indict["k_norm"]
-
-        self.z_bin = indict["z_bin"]
-        self.index = indict["index"]
+        self.z_bin = z_bin
+        self.index = index
 
 
 primary_data = np.empty((3, 8), dtype=ChunkData)
@@ -344,13 +336,13 @@ for i in range(8):
     ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pre, cvox))
     ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
 
-    primary_data[0, i] = ChunkData({"ps2d": ps2d, "ps1d": ps1d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": i})
+    primary_data[0, i] = ChunkData(ps2d=ps2d, ps1d=ps1d, k_perp=k_perp, k_para=k_para, k_norm=k, z_bin=czbn, index=i)
 
     # Post Image
     ps2d, k_perp, k_para = pst.cylindrical_power_spectrum(*pst.cubic_power_spectra(chunk_pst, cvox))
     ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
 
-    primary_data[1, i] = ChunkData({"ps2d": ps2d, "ps1d": ps1d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": i})
+    primary_data[1, i] = ChunkData(ps2d=ps2d, ps1d=ps1d, k_perp=k_perp, k_para=k_para, k_norm=k, z_bin=czbn, index=i)
 
     # Post PS2D
     ps2d, k_perp, k_para = chipsm.extract_and_load_2dps(
@@ -358,7 +350,7 @@ for i in range(8):
     )
     ps1d, k = pst.dimensionless_power_spectrum(ps2d, k_perp, k_para)
 
-    primary_data[2, i] = ChunkData({"ps2d": ps2d, "ps1d": ps1d, "k_perp": k_perp, "k_para": k_para, "k_norm": k, "z_bin": czbn, "index": i})
+    primary_data[2, i] = ChunkData(ps2d=ps2d, ps1d=ps1d, k_perp=k_perp, k_para=k_para, k_norm=k, z_bin=czbn, index=i)
 
 print(pcol("[90%]"), "Extracted power spectra data.")
 
