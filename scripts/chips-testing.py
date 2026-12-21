@@ -292,7 +292,7 @@ def plot_1dps_axis(ax, k, ps1d, z_bin, color=(0.0, 0.0, 0.0)):
     """Plots a 1-dimensional power spectrum onto a given axis."""
 
     ax.plot(
-        omath.mean_bins(k),
+        ostr.mean_bins(k),
         ps1d,
         label=r"$z = " + f"{z_bin[1]:.2f}" + r"\pm" + f"{(z_bin[2] - z_bin[0])/2:.2f}" + r"$",
         color=color,
@@ -377,7 +377,7 @@ for i in range(8):
     plot_1dps_axis(ax[1], primary_data[1, i].k_norm, primary_data[1, i].ps1d, primary_data[1, i].z_bin, tol_color[i])
 
     # Post PS2D
-    plot_1dps_axis(ax[2], primary_data[2, i].k_norm, primary_data[2, i].ps1d, primary_data[2, i].z_bin, primary_data[2, i].tol_color[i])
+    plot_1dps_axis(ax[2], primary_data[2, i].k_norm, primary_data[2, i].ps1d, primary_data[2, i].z_bin, tol_color[i])
 
 
 fig.supxlabel(r"$|\mathbf{k}|$ ($\mathrm{h} \mathrm{Mpc}^{-1}$)")
@@ -410,7 +410,7 @@ print(pcol("[90%]"), "Plotted 1D Power Spectra.")
 # ===
 
 fig = plt.figure(figsize=(12, 18), layout="constrained")
-grid = fig.add_gridspec(9, 4, height_ratios=[1, 1, 0.12, 1, 1])
+grid = fig.add_gridspec(9, 4, height_ratios=[1, 1, 0.12] * 3)
 ax = np.array([fig.add_subplot(grid[row, col]) for row in (1, 2, 4, 5, 7, 8) for col in range(4)])
 tax = np.array([fig.add_subplot(grid[trow, :]) for trow in (0, 3, 6)])
 for t in tax:
