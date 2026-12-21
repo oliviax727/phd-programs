@@ -25,7 +25,7 @@ from oskareor.reformatter import SimulationReformatter as simref
 from oskareor.power_spectra_analysis import ChipsManager as chipsm, PSTools as pst, Chunker as chunker
 from chips_wrappers.ps_methods.chips_data import ChipsDataProducts as ChipsDataProducts
 from chips_wrappers.setup.make_args import get_args, FakeArgs
-from oskareor.skalow_calc import FileManager as ofmg, SKAMath as omath
+from oskareor.skalow_calc import FileManager as ofmg, SKAMath as omath, SKAString as ostr
 
 # ===
 
@@ -405,7 +405,7 @@ plt.savefig("img/chips_1dps.png")
 
 # ===
 
-print(pcol("[90%]"), "Plotted 1D Power Spectra.")
+print(pcol("[95%]"), "Plotted 1D Power Spectra.")
 
 # ===
 
